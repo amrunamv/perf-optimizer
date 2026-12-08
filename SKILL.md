@@ -40,10 +40,10 @@ Detail contoh kode *Before vs After* tersedia di [before-after-patterns.md](./re
 
 ## Fase 1: Diagnostic & Baseline Scan
 
-Jalankan skrip diagnostik bawaan terlebih dahulu untuk mendapatkan peta bottleneck secara deterministik:
+Jalankan skrip diagnostik bawaan terlebih dahulu (gunakan path relatif `./scripts/perf-scan.sh` dari folder skill ini, atau path instalasi aktif seperti `~/.agents/skills/perf-optimizer/scripts/perf-scan.sh` / `~/.gemini/config/skills/perf-optimizer/scripts/perf-scan.sh`) untuk mendapatkan peta bottleneck secara deterministik:
 
 ```bash
-bash /root/.gemini/config/skills/perf-optimizer/scripts/perf-scan.sh <TARGET_PATH>
+bash ./scripts/perf-scan.sh <TARGET_PATH>
 ```
 
 Selain skrip di atas, periksa juga metrik baseline:
