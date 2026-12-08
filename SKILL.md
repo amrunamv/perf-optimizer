@@ -1,29 +1,30 @@
 ---
 name: perf-optimizer
 description: >-
-  Comprehensive full-stack performance, memory, payload, and bundle-size optimization
-  skill for Node.js/Express/PostgreSQL backends and Flutter/Web frontends, featuring
-  Before-vs-After comparison matrices, trade-off analysis, and benchmark reporting.
+  Universal, polyglot full-stack performance, memory, payload, and bundle-size
+  optimization skill for any programming language or framework (Node.js, Python,
+  Go, Rust, Java/Kotlin, PHP, C#/.NET, Flutter/Dart, React/Vue/Next.js), featuring
+  automated scanning, confirmation gates, Before-vs-After matrices, and benchmarks.
   Triggers on: perf-optimizer, optimasi backend, optimasi frontend, aplikasi lebih ringan,
-  performance audit, optimize apk size, reduce memory.
+  performance audit, optimize apk size, reduce memory, optimize performance.
 ---
 
-# Perf Optimizer — Full-Stack Performance, Footprint & Comparison Playbook
+# Perf Optimizer — Universal Polyglot Performance & Footprint Playbook
 
-Skill ini memandu audit dan optimasi mendalam pada **Backend (Node.js/Express/PostgreSQL/Redis)** dan **Frontend (Flutter/Dart & Web/Vite)** dengan pendekatan **terukur berbasis perbandingan (Before vs After)**.
+Skill ini memandu audit dan optimasi terukur pada **semua bahasa pemrograman dan stack** (Backend, Frontend Web, Mobile, CLI, maupun Database) dengan pendekatan **berbasis perbandingan (Before vs After)**.
 
-Detail contoh kode *Before vs After* tersedia di [before-after-patterns.md](./references/before-after-patterns.md).
+Detail contoh pola kode lintas bahasa tersedia di [before-after-patterns.md](./references/before-after-patterns.md).
 
 ---
 
 ## Alur Eksekusi (5 Fase)
 
 ```text
-1. Diagnostic & Baseline Scan     ──► Jalankan scripts/perf-scan.sh + catat metrik awal
+1. Diagnostic & Baseline Scan     ──► Jalankan scripts/perf-scan.sh + deteksi stack & metrik awal
 2. Recommendations & Confirm Gate ──► Sajikan temuan bernomor & KONFIRMASI ke user sebelum edit
-3. Backend Optimization           ──► Network/Cache, PostgreSQL, Sync I/O, Event-Loop, Memory
-4. Frontend Optimization          ──► Render Isolation, Parallel Sync, GPU RAM, APK/Web Bundle
-5. Verification & Comparison Gate ──► Uji build/test + sajikan tabel perbandingan Before vs After
+3. Backend / Core Optimization    ──► DB/Query, Concurrency/Async, Caching, Memory, I/O
+4. Frontend / Binary Optimization ──► Render Isolation, Code-Splitting, GPU RAM, Asset/Binary Size
+5. Verification & Comparison Gate ──► Uji build/test sesuai bahasa + sajikan tabel Before vs After
 ```
 
 ---
@@ -31,7 +32,7 @@ Detail contoh kode *Before vs After* tersedia di [before-after-patterns.md](./re
 ## Aturan Konfirmasi Perbaikan (Wajib)
 
 1. **Mode Default (Audit / Cek / Uji):** Jika pengguna hanya meminta audit, pengecekan, atau uji skill tanpa instruksi eksplisit untuk mengedit kode:
-   - Jalankan **Fase 1** (`scripts/perf-scan.sh` + cek build baseline).
+   - Jalankan **Fase 1** (`bash ./scripts/perf-scan.sh <TARGET_PATH>` + cek build baseline).
    - Sajikan daftar **Rekomendasi Perbaikan Bernomor** (`[HIGH]` / `[MEDIUM]` / `[LOW]`) beserta lokasi dan estimasi dampaknya.
    - **Wajib berhenti dan tanyakan konfirmasi kepada pengguna:** apakah ingin menerapkan **semua rekomendasi**, memilih **nomor tertentu** saja, atau **cukup laporan audit** (tanpa mengubah file apa pun).
 2. **Mode Eksekusi Langsung:** Hanya jalankan Fase 3–4 (pengeditan kode) jika pengguna secara eksplisit menyetujui perbaikan atau sejak awal meminta optimasi/perbaikan langsung (mis. *"optimasi sekarang"*, *"fix semua temuan"*, *"terapkan nomor 1 dan 5"*).
@@ -40,107 +41,82 @@ Detail contoh kode *Before vs After* tersedia di [before-after-patterns.md](./re
 
 ## Fase 1: Diagnostic & Baseline Scan
 
-Jalankan skrip diagnostik bawaan terlebih dahulu (gunakan path relatif `./scripts/perf-scan.sh` dari folder skill ini, atau path instalasi aktif seperti `~/.agents/skills/perf-optimizer/scripts/perf-scan.sh` / `~/.gemini/config/skills/perf-optimizer/scripts/perf-scan.sh`) untuk mendapatkan peta bottleneck secara deterministik:
+Jalankan skrip diagnostik polyglot bawaan (mendeteksi Node.js, Python, Go, Rust, Java/Kotlin, PHP, Ruby, C#/.NET, dan Flutter/Dart secara otomatis):
 
 ```bash
 bash ./scripts/perf-scan.sh <TARGET_PATH>
 ```
 
-Selain skrip di atas, periksa juga metrik baseline:
-- **Backend:** `cd backend && npm run build` + ukuran `backend/src/` & `pg.Pool` config (`max`, `idleTimeoutMillis`, `statement_timeout`).
-- **Frontend Flutter:** `cd frontend && flutter analyze --no-pub`, ukuran `frontend/assets/`, dan ukuran `app-release.apk` (jika ada).
-- **Frontend Web:** `cd web && npm run build` (perhatikan chunk > 500KB dari output Vite).
+Catat baseline sesuai stack proyek:
+- **Node.js / Web:** `npm run build`, ukuran `dist/` / bundle JS.
+- **Flutter / Dart:** `flutter analyze --no-pub`, ukuran `assets/` dan `app-release.apk`.
+- **Python:** `pytest` / `ruff check` / waktu startup & ukuran venv/dependencies.
+- **Go:** `go build ./...`, `go test ./...`, ukuran binary.
+- **Rust:** `cargo check` / `cargo build --release`, ukuran binary.
+- **Java / Kotlin:** `./gradlew build` / `mvn test`, ukuran JAR/APK.
+- **PHP / Ruby / .NET:** `php -l` / `composer`, `bundle exec rspec`, `dotnet build -c Release`.
 
 ---
 
-## Checklist Pengecekan Lengkap
+## Checklist Optimasi Lintas Bahasa
 
-### A. Backend Checks (Node.js / Express / PostgreSQL / WebSocket)
-1. **Sync I/O & Blocking Calls:** Cek `fs.readFileSync`, `fs.existsSync`, `fs.statSync`, `bcrypt.hashSync`, `pbkdf2Sync` di dalam handler HTTP atau hot path.
-2. **Query & Payload PostgreSQL:**
-   - Cek `SELECT *` tanpa `LIMIT` pada endpoint daftar (feed, orders, transactions, users).
-   - Cek N+1 query atau load seluruh tabel anak (`getAllComments`, `getAllFollowers`) di memori padahal output sudah dipaginasi; ganti dengan `WHERE id = ANY($1)`.
-   - Cek ukuran payload JSON: hindari mengembalikan kolom base64 besar pada endpoint list jika tidak diperlukan.
-3. **Database Pool & Redis:** Pastikan `pg.Pool` memiliki `max`, `idleTimeoutMillis`, `connectionTimeoutMillis`, dan `statement_timeout`.
-4. **HTTP Compression & Cache Safety:**
-   - Pastikan `compression({ threshold: 1024 })` aktif.
-   - Pastikan endpoint GET publik memakai `Cache-Control: public, max-age=..., stale-while-revalidate=...`, dan endpoint terautentikasi (`/admin`, `/wallet`, `/auth/profile`, header `Authorization`) wajib memakai `Cache-Control: private, no-store`.
-5. **Production Logging & Event-Loop:**
-   - Gunakan `morgan('combined')` di production dan skip `/health`, `/healthz`, `/v1/health`.
-   - Cek `setInterval` yang memanggil `JSON.stringify` atau memindai array besar; tambahkan `setImmediate` yield tiap ~100 item atau dirty-set tracking, serta `.unref()` untuk timer background.
-6. **Memory Leaks & Lazy Init:**
-   - Cek `Map`/`Set`/array in-memory global tanpa batas ukuran maksimal atau pembersihan TTL.
-   - Pastikan library berat (`tesseract.js`, `sharp`, `puppeteer`) di-import secara lazy (`await import(...)`), bukan eager saat server boot.
-7. **WebSocket (`ws`):** Cek `maxPayload`, interval heartbeat ping/pong, dan cleanup client mati agar koneksi zombie tidak menumpuk.
+### A. Prinsip Universal Backend & Systems (Semua Bahasa)
+1. **Database & Query Scoping:**
+   - Hindari `SELECT *` tanpa `LIMIT`/paginasi pada endpoint daftar.
+   - Hindari N+1 query di dalam loop: gunakan batch query (`WHERE id = ANY($1)` / `WHERE id IN (...)` / `JOIN` / DataLoader).
+   - Pastikan connection pool (`pg.Pool`, `sql.DB`, `SQLAlchemy`, `HikariCP`, `deadpool`) memiliki batas koneksi, idle timeout, dan query timeout.
+2. **Async, Concurrency & Event-Loop Safety:**
+   - **Node.js/JS:** Hindari `fs.*Sync` dan `crypto.pbkdf2Sync`/`bcrypt.hashSync` di request path; gunakan versi async + `setImmediate` yield pada worker besar.
+   - **Python:** Hindari `time.sleep()` atau `requests` sinkron di dalam `async def` (gunakan `asyncio.sleep`, `httpx`/`aiohttp` dengan `timeout=`).
+   - **Go:** Jangan gunakan `http.DefaultClient` tanpa `Timeout`; batasi goroutine worker pool pada fan-out besar dan hindari `defer` di dalam loop panjang.
+   - **Rust:** Hindari `std::thread::sleep` di async runtime (`tokio::time::sleep`), kurangi `.clone()` berlebih di hot loop (pakai `&str`/`&[T]`/`Cow`).
+   - **Java/Kotlin/C#:** Hindari `Thread.sleep()` di thread request; gunakan non-blocking/reactive I/O atau `CompletableFuture`/`Task`/`coroutines` dengan bounded dispatcher.
+3. **HTTP Compression, Caching & Edge Safety:**
+   - Aktifkan `gzip`/`brotli` compression dan `Cache-Control: public, max-age=..., stale-while-revalidate=...` hanya untuk GET publik statis.
+   - Wajib pasang `Cache-Control: private, no-store` untuk endpoint terautentikasi/sensitif agar tidak bocor di CDN/proxy.
+4. **Memory Leaks & Lazy Initialization:**
+   - Beri batas ukuran (`LRU`/max entries) atau TTL eviction pada cache `Map`/`dict` in-memory.
+   - Muat library berat (OCR, ML, PDF/Chromium headless) secara lazy saat dibutuhkan.
 
-### B. Frontend Flutter Checks (Dart / Rendering / Network / APK)
-1. **Root & Tree Rebuilds:** Cek `main.dart` dan layar utama (`Home`) apakah `MaterialApp` atau `Scaffold` dibungkus `ListenableBuilder(AppState)` yang terlalu luas; pecah ke `ValueListenableBuilder` atau listener terarah.
-2. **Startup & Sync Waterfalls:** Cek `syncWithBackend()` atau `initState()` yang menjalankan banyak `await ApiClient.get(...)` berurutan; ubah ke `Future.wait([...])` paralel dengan deduplikasi `_syncInFlight`.
-3. **GPU Texture RAM (`cacheWidth` / `cacheHeight`):**
-   - Cek seluruh `Image.asset`, `Image.network`, `Image.memory`, dan `Image.file`.
-   - Pastikan ikon/thumbnail/banner memiliki `cacheWidth` (rumus: `(logicalWidth * 3).round().clamp(48, 1200)`).
-4. **Dekode Berat di `build()`:** Cek `base64Decode(...)`, `jsonDecode(...)`, atau `RegExp(...)` di dalam `build()`; pindahkan ke cache LRU terbatas (`Map` maks 24–40 entri) atau `initState`.
-5. **List & Render Pass Cost:**
-   - Cek daftar panjang yang memakai `SingleChildScrollView` + `Column` + `.map()` dan rekomendasikan `ListView.builder` / `SliverList` agar item off-screen tidak dibangun sekaligus.
-   - Cek widget `Opacity(...)` yang membungkus subtree kompleks/animasi (memicu offscreen `saveLayer`); gunakan `FadeTransition` atau alpha warna langsung.
-6. **Resource Leaks & Battery:**
-   - Cek `Timer.periodic`, `StreamSubscription`, `AnimationController`, dan `TextEditingController` tanpa `.cancel()` / `.dispose()` di `dispose()`.
-   - Cek polling agresif (interval < 15 detik, mis. cek DNS `8.8.8.8` tiap 8 detik); naikkan ke 25–30 detik atau event-driven.
-7. **APK Size & Packaging:**
-   - Cek aset > 50KB, format duplikat (`.gif` + `.webp`), dan dependensi `pubspec.yaml` yang tidak terpakai.
-   - Verifikasi `android/app/build.gradle.kts` mengaktifkan `isMinifyEnabled = true`, `isShrinkResources = true`, dan `excludes` ABI `x86`/`x86_64` jika tidak diperlukan.
-
-### C. Frontend Web Checks (React / Vite / TypeScript)
-1. **Bundle Splitting:** Cek `React.lazy` / dynamic `import()` pada modul admin/dashboard besar agar chunk awal tidak > 500KB.
-2. **Lifecycle & Assets:** Cek `setInterval` / event listener tanpa cleanup di `useEffect`, serta gambar besar di `web/public` tanpa `loading="lazy"` atau kompresi WebP.
+### B. Prinsip Universal Frontend & Mobile (Web / Flutter / Native)
+1. **Render & State Isolation:**
+   - **Flutter:** Isolasi state root memakai `ValueListenableBuilder`, hindari `Opacity(...)` pada subtree kompleks, dan gunakan `ListView.builder`/`SliverList` untuk daftar panjang.
+   - **Web (React/Vue/Svelte):** Gunakan `React.lazy` / dynamic `import()` untuk route/dashboard berat, memoize komputasi mahal, dan bersihkan timer/listener saat unmount.
+2. **Parallel Network & Caching:**
+   - Gabungkan request independen saat startup dengan `Future.wait` (Dart) / `Promise.all` (JS) / `async.gather` (Python).
+   - Cegah request ganda bersamaan dengan *in-flight deduplication*.
+3. **Gambar, Tekstur GPU & Ukuran Rilis:**
+   - Resize aset ikon/thumbnail ke dimensi 2x–3x ukuran tampil (hindari menaruh ikon 512px–1024px untuk slot 48px) dan konversi ke WebP/AVIF.
+   - Di Flutter, tambahkan `cacheWidth` / `cacheHeight` pada `Image.*` dan cache hasil `base64Decode` di LRU terbatas.
+   - Aktifkan minifier/tree-shaking (`R8`/`ProGuard` di Android, `vite`/`esbuild` di Web, `strip` / LTO di Rust/Go).
 
 ---
 
-## Fase 2: Matriks Perbandingan Teknik Optimasi (Impact vs Trade-off)
+## Fase 2: Matriks Perbandingan Teknik (Impact vs Trade-off)
 
-| Layer | Masalah (Before) | Solusi (After) | Dampak Utama | Trade-off / Risiko |
+| Kategori | Pola Lambat (Before) | Pola Optimal (After) | Dampak | Trade-off |
 |---|---|---|---|---|
-| **Backend HTTP** | Tanpa `Cache-Control` pada endpoint referensi publik | `public, max-age=..., stale-while-revalidate=...` + `private, no-store` pada rute auth | Turunkan beban origin & latency ~60–90% | Risiko **Web Cache Deception** jika rute privat ikut ter-cache publik |
-| **Backend Logging** | `morgan('dev')` di production untuk semua route | `morgan('combined')` + `skip` pada `/health*` | Kurangi I/O & CPU string formatting di event loop | Log healthcheck tidak muncul di stdout |
-| **Backend DB** | Load semua row anak (`getAllComments`, `getAllFollowers`) lalu slice di JS | Query ter-filter `WHERE post_id = ANY($1)` setelah paginasi | RAM & waktu query turun dari O(N) ke O(page_size) | Perlu indeks PostgreSQL pada foreign key (`post_id`, `user_id`) |
-| **Backend Worker** | `setInterval` 5s melakukan `JSON.stringify` seluruh array user sinkron | Interval 15s + `setImmediate` yield tiap 100 item / dirty-set | Mencegah event-loop blocking saat user >1.000 | Jeda sinkronisasi background bertambah hingga 15s |
-| **Flutter Rebuild** | `ListenableBuilder(AppState)` membungkus `MaterialApp` | `ValueListenableBuilder<bool>` khusus properti root (`highReadabilityNotifier`) | Menghilangkan rebuild seluruh widget tree saat state berubah | Perlu menjaga sinkronisasi `ValueNotifier` saat setter dipanggil |
-| **Flutter Network** | 15–20+ `await ApiClient.get()` berurutan di `syncWithBackend()` | `Future.wait([...])` paralel + `_syncInFlight` deduplication | Waktu startup sync turun ~4–6x lipat | Lonjakan koneksi simultan (dikontrol oleh `maxConnectionsPerHost = 6`) |
-| **Flutter GPU RAM** | `Image.*` tanpa `cacheWidth` + `base64Decode` di `build()` | `cacheWidth: size * 3` + bounded LRU `Map` (maks 24–40 entri) + `gaplessPlayback` | RAM tekstur GPU turun hingga ~10–20x per gambar | Jika `cacheWidth` terlalu kecil, gambar tampak lunak pada zoom ekstrem |
-| **Flutter Battery** | `Timer.periodic(8s)` untuk DNS lookup `8.8.8.8` | Interval 30s (atau event-driven saat resume / error) | Hemat baterai & radio wakeup di jaringan seluler | Deteksi status offline pasif sedikit lebih lambat (maks 30s) |
-| **APK / Bundle** | Aset PNG besar + file duplikat (`.gif` & `.webp`) + tanpa R8/shrink | Hapus aset duplikat, konversi ke WebP, `isMinifyEnabled = true`, `isShrinkResources = true` | Ukuran APK lebih kecil & install lebih cepat di HP low-end | Perlu verifikasi ProGuard rules agar refleksi/plugin native tidak terhapus |
-
----
-
-## Fase 3–4: Aturan Eksekusi
-
-1. **Prioritas:** Mulai dari perbaikan berdampak tinggi dan berisiko rendah (caching aman, query scoping, `Future.wait`, `cacheWidth`, `ValueListenableBuilder`, hapus aset duplikat).
-2. **Jangan Korbankan Keamanan:** Jangan pernah menaruh `Cache-Control: public` pada endpoint ber-`Authorization` atau data personal pengguna.
-3. **Preservasi Fungsionalitas:** Pastikan ProGuard/R8, `gaplessPlayback`, dan fallback error builder tetap utuh.
+| **DB / SQL** | `SELECT *` + query di dalam loop (N+1) | Kolom spesifik + `LIMIT` + batch `IN`/`ANY($1)` | Latency & RAM turun drastis | Perlu indeks pada kolom filter/FK |
+| **Network** | Request serial (`await` satu per satu) | Paralel (`Promise.all` / `Future.wait` / `goroutine`) | Startup/load time turun 3–8x | Perlu batasi concurrency max |
+| **HTTP Cache** | Tanpa `Cache-Control` | `public, max-age` (publik) + `private, no-store` (auth) | Beban origin & TTFB turun | Hati-hati cache data user |
+| **Runtime CPU** | Sync I/O / crypto blocking di main thread | Async I/O + threadpool / worker pool | Event-loop / thread bebas macet | Kode async perlu error handling rapi |
+| **UI / GPU** | Rebuild root + dekode gambar resolusi penuh | State terisolasi + `cacheWidth` + LRU cache | FPS stabil & RAM GPU turun | Sedikit memori untuk cache LRU |
+| **Bundle/APK** | Aset uncompressed + tanpa code-splitting | WebP/resize + lazy chunk + R8/strip/LTO | Ukuran unduhan lebih kecil | Waktu build release sedikit bertambah |
 
 ---
 
 ## Fase 5: Verification, Rekomendasi Perbaikan & Comparison Gate
 
-Setiap audit atau perubahan optimasi **wajib** menghasilkan dua keluaran terstruktur berikut:
-
-1. **Verifikasi Aktual:**
-   - `cd backend && npm run build`
-   - `cd frontend && flutter analyze --no-pub && flutter test --no-pub`
-   - `cd web && npm run build` (jika mengubah `web/`)
-2. **Daftar Rekomendasi Perbaikan Bernomor (Wajib Ada):**
-   Ambil seluruh temuan dari `=== ACTIONABLE RECOMMENDATIONS ===` di `perf-scan.sh` plus temuan inspeksi manual, lalu sajikan daftar bernomor berisi `[HIGH]` / `[MEDIUM]` / `[LOW]`, lokasi `File:Baris`, akar masalah, langkah perbaikan konkret, dan estimasi dampaknya agar pengguna bisa langsung memilih mana yang ingin diperbaiki.
-3. **Tabel Perbandingan Before vs After:**
+1. Jalankan build/test sesuai bahasa proyek.
+2. Sajikan **Daftar Rekomendasi Perbaikan Bernomor** (`[HIGH]`/`[MEDIUM]`/`[LOW]`).
+3. Jika perbaikan diterapkan, sajikan tabel **Perbandingan Before vs After**:
 
 ```markdown
 ### Perbandingan Before vs After
 | Metrik / Area | Before | After | Peningkatan / Dampak |
 |---|---|---|---|
-| Backend `npm run build` | ... | ... | ... |
-| Query Feed Comments/Followers | Full table scan | Scoped `ANY($1)` & `user_id` | ... |
-| Startup Sync Round-Trips | N serial awaits | Parallel `Future.wait` | ... |
-| Root `MaterialApp` Rebuild | Setiap `AppState` notify | Hanya saat flag berubah | ... |
-| Dekode Tekstur Ikon/Feed | Full resolution | `cacheWidth` + LRU cache | ... |
-| Ukuran APK / Aset | ... bytes | ... bytes | -... KB/MB |
-| `flutter analyze` / `flutter test` | ... | ... | ... |
+| Query / Network | ... | ... | ... |
+| CPU / Event-Loop / Concurrency | ... | ... | ... |
+| Memori / GPU / Bundle Size | ... | ... | ... |
+| Build & Test Verification | ... | ... | ... |
 ```

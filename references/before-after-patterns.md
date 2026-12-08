@@ -1,111 +1,105 @@
-# Reference: Before vs After Optimization Patterns
+# Reference: Polyglot Before vs After Optimization Patterns
 
-## 1. Backend — Scoped Pagination vs Full-Table Fetch
+## 1. SQL / PostgreSQL / Any Backend — Scoped Batching vs N+1 / Full-Table Fetch
 
-### Before (O(N) memory & query)
-```ts
-const [allPosts, allComments, allFollowers] = await Promise.all([
-  FeedRepository.getAllPosts(),
-  FeedRepository.getAllComments(),
-  FeedRepository.getAllFollowers(),
-]);
-// Slice 10 posts after loading every comment in the database
-const sliced = ranked.slice(startIndex, startIndex + safeLimit);
+### Before (Loads all rows or queries inside a loop)
+```sql
+SELECT * FROM comments ORDER BY created_at ASC;
 ```
 
-### After (Scoped to page + user)
-```ts
-const [allPosts, followedSet] = await Promise.all([
-  FeedRepository.getAllPosts(),
-  userId ? FeedRepository.getFollowedProviderIds(userId) : Promise.resolve(new Set<string>()),
-]);
-const sliced = ranked.slice(startIndex, startIndex + safeLimit);
-const slicedComments = await FeedRepository.getCommentsByPostIds(sliced.map((p) => p.id));
+### After (Scoped to paginated parent IDs)
+```sql
+SELECT id, post_id, author_name, body, created_at
+FROM comments
+WHERE post_id = ANY($1)
+ORDER BY created_at ASC;
 ```
 
 ---
 
-## 2. Backend — Safe Edge Caching vs Web Cache Deception
+## 2. Node.js / TypeScript — Async Crypto & Non-Blocking Worker
 
-### Before (Risky: caches authenticated `/my` route publicly)
+### Before (Blocks main event loop)
 ```ts
-app.use('/v1/promos', publicCache(60, 300), promosRoutes);
+const derived = crypto.pbkdf2Sync(pin, salt, 10_000, 32, 'sha256');
 ```
 
-### After (Public only on non-auth paths; private routes locked down)
+### After (Offloaded to libuv threadpool)
 ```ts
-if (req.path.includes('/wallet') || req.path.includes('/admin') || Boolean(req.headers.authorization)) {
-  res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate, proxy-revalidate');
+const pbkdf2Async = promisify(crypto.pbkdf2);
+const derived = await pbkdf2Async(pin, salt, 10_000, 32, 'sha256');
+```
+
+---
+
+## 3. Python (FastAPI / Asyncio) — Non-Blocking Parallel I/O
+
+### Before (Serial & blocks event loop)
+```python
+r1 = requests.get(url1)
+r2 = requests.get(url2)
+```
+
+### After (Async parallel with explicit timeout)
+```python
+async with httpx.AsyncClient(timeout=5.0) as client:
+    r1, r2 = await asyncio.gather(client.get(url1), client.get(url2))
+```
+
+---
+
+## 4. Go — Pooled HTTP Client with Timeout
+
+### Before (No timeout on DefaultClient)
+```go
+resp, err := http.Get(url)
+```
+
+### After (Reusable client with connection pooling & timeout)
+```go
+var httpClient = &http.Client{
+    Timeout: 5 * time.Second,
+    Transport: &http.Transport{MaxIdleConnsPerHost: 16},
 }
-// publicCache skips /admin and /my
+resp, err := httpClient.Get(url)
 ```
 
 ---
 
-## 3. Frontend — Root `MaterialApp` Rebuild Isolation
+## 5. Rust — Avoid Unnecessary Allocations & Blocking Sleep in Async
 
-### Before (Rebuilds entire MaterialApp on any wallet/GPS/order change)
+### Before (Allocates String & blocks executor)
+```rust
+std::thread::sleep(Duration::from_millis(50));
+let s = input.to_string();
+```
+
+### After (Non-blocking sleep & borrowed slice)
+```rust
+tokio::time::sleep(Duration::from_millis(50)).await;
+let s: &str = input.as_ref();
+```
+
+---
+
+## 6. Flutter / Dart — Isolated Root State, Parallel Sync & `cacheWidth`
+
+### Before
 ```dart
 ListenableBuilder(
   listenable: AppState.instance,
-  builder: (context, _) {
-    return MaterialApp(...);
-  },
-)
+  builder: (_, __) => MaterialApp(...),
+);
+// Image without cacheWidth
+Image.memory(base64Decode(raw), fit: BoxFit.cover);
 ```
 
-### After (Rebuilds only when `highReadabilityNotifier` toggles)
+### After
 ```dart
 ValueListenableBuilder<bool>(
   valueListenable: AppState.instance.highReadabilityNotifier,
-  builder: (context, highReadability, _) {
-    return MaterialApp(...);
-  },
-)
-```
-
----
-
-## 4. Frontend — Parallel Startup Sync vs Serial Waterfall
-
-### Before (15+ serial network round-trips)
-```dart
-final walletRes = await ApiClient.instance.get('/wallet/balance');
-final txRes = await ApiClient.instance.get('/wallet/transactions');
-final storesRes = await ApiClient.instance.get('/merchants');
-```
-
-### After (Deduplicated parallel execution)
-```dart
-Future<void> syncWithBackend() {
-  return _syncInFlight ??= _performSyncWithBackend().whenComplete(() {
-    _syncInFlight = null;
-  });
-}
-// Inside _performSyncWithBackend:
-final walletF = ApiClient.instance.get('/wallet/balance');
-final txF = ApiClient.instance.get('/wallet/transactions');
-final storesF = ApiClient.instance.get('/merchants');
-await Future.wait([walletF, txF, storesF]);
-```
-
----
-
-## 5. Frontend — Bounded Base64 Cache & `cacheWidth`
-
-### Before (Decodes base64 on every scroll/rebuild at full resolution)
-```dart
-final bytes = base64Decode(media.substring(commaIdx + 1));
-Image.memory(bytes, fit: BoxFit.cover);
-```
-
-### After (Bounded LRU cache + 3x DPR `cacheWidth`)
-```dart
-final bytes = _decodeFeedBase64(media); // capped Map (max 30 entries)
-Image.memory(
-  bytes,
-  fit: BoxFit.cover,
-  cacheWidth: 900,
-  gaplessPlayback: true,
+  builder: (_, highReadability, __) => MaterialApp(...),
 );
+// Bounded LRU cache + 3x DPR cacheWidth
+Image.memory(cachedBytes, fit: BoxFit.cover, cacheWidth: 900, gaplessPlayback: true);
 ```
