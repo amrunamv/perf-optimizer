@@ -20,11 +20,21 @@ Detail contoh kode *Before vs After* tersedia di [before-after-patterns.md](./re
 
 ```text
 1. Diagnostic & Baseline Scan     ──► Jalankan scripts/perf-scan.sh + catat metrik awal
-2. Bottleneck & Trade-off Matrix  ──► Prioritaskan optimasi berdasarkan Impact vs Risk
+2. Recommendations & Confirm Gate ──► Sajikan temuan bernomor & KONFIRMASI ke user sebelum edit
 3. Backend Optimization           ──► Network/Cache, PostgreSQL, Sync I/O, Event-Loop, Memory
 4. Frontend Optimization          ──► Render Isolation, Parallel Sync, GPU RAM, APK/Web Bundle
 5. Verification & Comparison Gate ──► Uji build/test + sajikan tabel perbandingan Before vs After
 ```
+
+---
+
+## Aturan Konfirmasi Perbaikan (Wajib)
+
+1. **Mode Default (Audit / Cek / Uji):** Jika pengguna hanya meminta audit, pengecekan, atau uji skill tanpa instruksi eksplisit untuk mengedit kode:
+   - Jalankan **Fase 1** (`scripts/perf-scan.sh` + cek build baseline).
+   - Sajikan daftar **Rekomendasi Perbaikan Bernomor** (`[HIGH]` / `[MEDIUM]` / `[LOW]`) beserta lokasi dan estimasi dampaknya.
+   - **Wajib berhenti dan tanyakan konfirmasi kepada pengguna:** apakah ingin menerapkan **semua rekomendasi**, memilih **nomor tertentu** saja, atau **cukup laporan audit** (tanpa mengubah file apa pun).
+2. **Mode Eksekusi Langsung:** Hanya jalankan Fase 3–4 (pengeditan kode) jika pengguna secara eksplisit menyetujui perbaikan atau sejak awal meminta optimasi/perbaikan langsung (mis. *"optimasi sekarang"*, *"fix semua temuan"*, *"terapkan nomor 1 dan 5"*).
 
 ---
 
