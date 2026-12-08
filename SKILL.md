@@ -110,15 +110,17 @@ Selain skrip di atas, periksa juga metrik baseline:
 
 ---
 
-## Fase 5: Verification & Before-vs-After Comparison Gate
+## Fase 5: Verification, Rekomendasi Perbaikan & Comparison Gate
 
-Setiap perubahan optimasi **wajib** diverifikasi dengan eksekusi aktual:
+Setiap audit atau perubahan optimasi **wajib** menghasilkan dua keluaran terstruktur berikut:
 
-1. Jalankan:
+1. **Verifikasi Aktual:**
    - `cd backend && npm run build`
    - `cd frontend && flutter analyze --no-pub && flutter test --no-pub`
    - `cd web && npm run build` (jika mengubah `web/`)
-2. Sajikan laporan akhir memakai tabel perbandingan *Before vs After*:
+2. **Daftar Rekomendasi Perbaikan Bernomor (Wajib Ada):**
+   Ambil seluruh temuan dari `=== ACTIONABLE RECOMMENDATIONS ===` di `perf-scan.sh` plus temuan inspeksi manual, lalu sajikan daftar bernomor berisi `[HIGH]` / `[MEDIUM]` / `[LOW]`, lokasi `File:Baris`, akar masalah, langkah perbaikan konkret, dan estimasi dampaknya agar pengguna bisa langsung memilih mana yang ingin diperbaiki.
+3. **Tabel Perbandingan Before vs After:**
 
 ```markdown
 ### Perbandingan Before vs After
